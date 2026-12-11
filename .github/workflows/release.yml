@@ -1,0 +1,104 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  GIT_USER_EMAIL: ${{ vars.GIT_USER_EMAIL }}
+  GIT_USER_NAME: ${{ vars.GIT_USER_NAME }}
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  RELEASE_IT_PUSH_REPO: git@github.com:${{ github.repository }}.git
+  PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: false
+
+jobs:
+  pr:
+    name: Detect PR merge
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      checked: ${{ steps.detect.outputs.checked }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/detect-pr-merge
+      - id: detect
+        uses: ./.github/actions/detect-pr-merge
+
+  check:
+    needs: pr
+    if: ${{ !cancelled() && needs.pr.outputs.checked != 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/check.yml
+
+  release:
+    name: Release
+    needs: [pr, check]
+    if: ${{ !cancelled() && (needs.pr.outputs.checked == 'true' || needs.check.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          runtime: node@26
+          install: false
+          cache: true
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup SSH key
+        uses: shimataro/ssh-key-action@v2
+        with:
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          known_hosts: github.com
+
+      - name: Configure git
+        run: |
+          git config user.name "$GIT_USER_NAME"
+          git config user.email "$GIT_USER_EMAIL"
+
+      - name: Build
+        run: pnpm build
+
+      - name: Release
+        id: release
+        run: pnpm release
+
+      - name: Notify release version
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          pnpm ga:notify success "[${GITHUB_REPOSITORY}] Released v${version}"
+
+      - name: Notify release failed
+        if: failure() && steps.release.outcome != 'success'
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: pnpm ga:notify error "[${GITHUB_REPOSITORY}] Release failed."
