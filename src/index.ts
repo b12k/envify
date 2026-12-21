@@ -1,6 +1,8 @@
 interface EnvifyConfig {
-  source?: string;
-  target?: string;
+  error?: boolean;
+  file?: string;
+  skip?: boolean;
+  tmpl?: string;
 }
 
 function defineConfig(config: EnvifyConfig) {

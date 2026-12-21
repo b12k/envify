@@ -54,7 +54,7 @@
     "test": "rstest run"
   },
   "dependencies": {
-    "@inquirer/prompts": "8.8.2",
+    "@inquirer/core": "12.1.2",
     "commander": "15.1.0",
     "cosmiconfig": "10.0.1",
     "dotenv": "18.0.10"

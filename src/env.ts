@@ -6,8 +6,8 @@ const ENV_PATTERNS = {
   valueRequiringQuotes: /^["'`]|[#\r\n]/u,
 };
 
-function buildEnvText(sourceText: string, literalsByName: ReadonlyMap<string, string>) {
-  return sourceText.replaceAll(ENV_PATTERNS.assignment, (assignment, prefix: string, name: string) => {
+function buildEnvText(templateText: string, literalsByName: ReadonlyMap<string, string>) {
+  return templateText.replaceAll(ENV_PATTERNS.assignment, (assignment, prefix: string, name: string) => {
     const literal = literalsByName.get(name);
     return literal === undefined ? assignment : `${prefix}${literal}`;
   });

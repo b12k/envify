@@ -185,9 +185,9 @@ importers:
 
   .:
     dependencies:
-      '@inquirer/prompts':
-        specifier: 8.8.2
-        version: 8.8.2(@types/node@26.6.11)
+      '@inquirer/core':
+        specifier: 12.1.2
+        version: 12.1.2(@types/node@26.6.11)
       commander:
         specifier: 15.1.0
         version: 15.1.0
